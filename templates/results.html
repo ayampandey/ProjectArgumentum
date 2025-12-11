@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Strategic Profile: {{ judge_name }}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-gray-50">
+    <div class="container mx-auto p-4 md:p-8">
+        <header class="mb-8">
+            <a href="/" class="text-blue-600 hover:underline">&larr; New Analysis</a>
+            <h1 class="text-4xl font-bold text-gray-900 mt-2">Strategic Profile</h1>
+            <h2 class="text-2xl text-gray-600">{{ judge_name }}</h2>
+        </header>
+
+        <div id="loading-indicator" class="text-center py-16">
+            <div class="animate-spin rounded-full h-16 w-16 border-b-4 border-blue-600 mx-auto"></div>
+            <p class="mt-4 text-lg text-gray-700">Analyzing judicial patterns... This may take a moment.</p>
+        </div>
+
+        <main id="results-container" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div class="lg:col-span-2 p-6 bg-white rounded-lg shadow-md">
+                <h3 class="text-xl font-semibold text-gray-800 border-b pb-3 mb-4">Judicial Philosophy Analysis</h3>
+                <div id="philosophy-content">
+                    </div>
+            </div>
+
+            <div class="lg:col-span-1 p-6 bg-white rounded-lg shadow-md">
+                <h3 class="text-xl font-semibold text-gray-800 border-b pb-3 mb-4">Key Citation Patterns</h3>
+
+                <div class="relative h-[400px]">
+                    <canvas id="citationChart"></canvas>
+                </div>
+
+            </div>
+        </main>
+
+        <div id="error-container" class="hidden text-center p-8 bg-red-100 text-red-800 rounded-lg shadow-md">
+            </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const judgeName = "{{ judge_name }}";
+            const loadingIndicator = document.getElementById('loading-indicator');
+            const resultsContainer = document.getElementById('results-container');
+            const errorContainer = document.getElementById('error-container');
+            let citationChartInstance = null;
+
+            async function fetchAnalysis() {
+                try {
+                    const response = await fetch('/api/analyze', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ judge_name: judgeName })
+                    });
+
+                    if (!response.ok) {
+                        const errorData = await response.json();
+                        throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
+                    }
+
+                    const data = await response.json();
+
+                    loadingIndicator.classList.add('hidden');
+                    resultsContainer.classList.remove('hidden');
+                    resultsContainer.classList.add('grid');
+
+                    // Populate Philosophy Section
+                    const philosophyDiv = document.getElementById('philosophy-content');
+                    if (data.philosophy && data.philosophy.philosophy_analysis) {
+                        const analysis = data.philosophy.philosophy_analysis;
+                        philosophyDiv.innerHTML = `
+                            <h4 class="text-lg font-bold text-blue-700 mb-2">${analysis.primary_style || 'N/A'}</h4>
+                            <p class="text-gray-700 leading-relaxed">${analysis.explanation || 'No explanation available.'}</p>
+                        `;
+                    } else {
+                        philosophyDiv.innerHTML = `<p class="text-gray-500">Could not determine judicial philosophy.</p>`;
+                    }
+
+                    // Populate Citation Chart
+                    if (data.citations && data.citations.citation_patterns && data.citations.citation_patterns.length > 0) {
+                        const patterns = data.citations.citation_patterns;
+
+                        // FIX 2 (Clarity): Shorten long case names for display
+                        const labels = patterns.map(p => {
+                            const name = p.case_name;
+                            return name.length > 35 ? name.substring(0, 32) + '...' : name;
+                        });
+                        const counts = patterns.map(p => p.count);
+                        renderChart(labels, counts);
+                    } else {
+                         document.getElementById('citationChart').parentElement.innerHTML += `<p class="text-gray-500 mt-4 text-center">No significant citation patterns found.</p>`;
+                    }
+
+                } catch (error) {
+                    console.error('Analysis failed:', error);
+                    loadingIndicator.classList.add('hidden');
+                    errorContainer.classList.remove('hidden');
+                    errorContainer.innerHTML = `
+                        <h3 class="font-bold text-lg">Analysis Failed</h3>
+                        <p>${error.message}</p>
+                    `;
+                }
+            }
+
+            function renderChart(labels, data) {
+                const ctx = document.getElementById('citationChart').getContext('2d');
+                if (citationChartInstance) {
+                    citationChartInstance.destroy();
+                }
+                citationChartInstance = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: 'Citation Count',
+                            data: data,
+                            backgroundColor: 'rgba(59, 130, 246, 0.5)',
+                            borderColor: 'rgba(59, 130, 246, 1)',
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        indexAxis: 'y',
+                        scales: {
+                            x: {
+                                beginAtZero: true,
+                                // FIX 3 (Clarity): Ensure only whole numbers appear on the count axis
+                                ticks: {
+                                    stepSize: 1,
+                                    precision: 0
+                                }
+                            }
+                        },
+                        plugins: {
+                            legend: { display: false },
+                            title: {
+                                display: true,
+                                text: 'Most Frequently Cited Cases'
+                            }
+                        },
+                        responsive: true,
+                        maintainAspectRatio: false
+                    }
+                });
+            }
+
+            fetchAnalysis();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+# --- SECURITY (CRITICAL) ---
+# Never upload your API keys
+.env
+
+# --- PYTHON ---
+# Virtual Environment folder
+venv/
+env/
+
+# Python cache files (generated automatically)
+__pycache__/
+*.py[cod]
+*$py.class
+
+# --- DATABASE ---
+# Ignore local SQLite databases so you don't overwrite data
+*.db
+database/*.db
+
+# --- IDE SETTINGS ---
+# PyCharm settings (User specific)
+.idea/
+
+# --- OS FILES ---
+# Windows thumbnail cache
+Thumbs.db
